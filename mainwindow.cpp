@@ -1,7 +1,7 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 
-#define version "Sound Speed Compute - RapidCast to ASVP- version 0.1"
+#define version "Sound Speed Compute - RapidCast to ASVP- version 0.2"
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
@@ -14,6 +14,7 @@ MainWindow::MainWindow(QWidget *parent)
     mPathInput=settings.value("input_path").toString();
     mDirPathInput=settings.value("input_dirpath").toString();
     mPathOutput=settings.value("output_path").toString();
+
     ui->cb_Temperature->setChecked(settings.value("TemperaturePlot",false).toBool());
     ui->cb_Conductivity->setChecked(settings.value("ConductivityPlot",false).toBool());
     ui->cb_Salinity->setChecked(settings.value("SalinityPlot",false).toBool());
@@ -21,13 +22,17 @@ MainWindow::MainWindow(QWidget *parent)
     ui->le_PathInput->setText(mPathInput);
     ui->le_PathInputDir->setText(mDirPathInput);
     ui->le_PathOutput->setText(mPathOutput);
+    ui->le_PathOutputSync->setText(mPathOutput);
     ui->sp_Sampling->setValue(settings.value("sampling").toInt());
     ui->cb_AutoExport->setChecked(settings.value("AutoExport").toBool());
+    ui->gb_AutoExport->setEnabled(ui->cb_AutoExport->isChecked());
 
     mTimerExport=new QTimer;
+    mTimerRemainingTime=new QTimer;
 
     QObject::connect(ui->btn_BrowseInput,&QToolButton::clicked,this,&MainWindow::clickOnBrowseInput);
-    QObject::connect(ui->btn_BrowseOutput,&QToolButton::clicked,this,&MainWindow::clickOnBrowseOutput);
+    QObject::connect(ui->btn_BrowseOutput,&QToolButton::clicked,this,&MainWindow::clickOnBrowseOutput); 
+    QObject::connect(ui->btn_BrowseOutputSync,&QToolButton::clicked,this,&MainWindow::clickOnBrowseOutput);
     QObject::connect(ui->btn_Compute,&QPushButton::clicked,this,&MainWindow::clickOnLoad);
     QObject::connect(ui->btn_Export,&QPushButton::clicked,this,&MainWindow::clickOnConvert);
     QObject::connect(ui->btn_Display,&QPushButton::clicked,this,&MainWindow::clickOnDisplay);
@@ -36,6 +41,8 @@ MainWindow::MainWindow(QWidget *parent)
     QObject::connect(ui->btn_Start,&QPushButton::clicked,this,&MainWindow::clickOnStart);
     QObject::connect(ui->cb_AutoExport,&QCheckBox::toggled,this,&MainWindow::clickOnAutoExport);
     QObject::connect(mTimerExport,&QTimer::timeout,this,&MainWindow::checkInputFiles);
+    QObject::connect(mTimerRemainingTime,&QTimer::timeout,this,&MainWindow::remainingTime);
+
 }
 
 MainWindow::~MainWindow()
@@ -72,10 +79,9 @@ void MainWindow::clickOnBrowseOutput()
 {
 
     QString path=QFileDialog::getExistingDirectory(this,tr("Select an export directory"),mPathOutput)+"/";
-    // QString fileName = QFileDialog::getOpenFileName(this, tr("Open File"),"/home",tr("Images (*.png *.xpm *.jpg)"));
-    qDebug()<<"path"<<path;
 
-    if(path.isEmpty())
+
+    if(path=="/")
     {
 
     }
@@ -84,6 +90,7 @@ void MainWindow::clickOnBrowseOutput()
         mPathOutput=path;
 
         ui->le_PathOutput->setText(mPathOutput);
+        ui->le_PathOutputSync->setText(mPathOutput);
 
         QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
         settings.setValue("output_path",mPathOutput);
@@ -94,9 +101,6 @@ void MainWindow::clickOnBrowseOutput()
 void MainWindow::clickOnBrowseOutputDir()
 {
     QString path=QFileDialog::getExistingDirectory(this,tr("Select an input directory"),mDirPathInput)+"/";
-    // QString fileName = QFileDialog::getOpenFileName(this, tr("Open File"),"/home",tr("Images (*.png *.xpm *.jpg)"));
-    qDebug()<<"path"<<path;
-
     if(path.isEmpty())
     {
 
@@ -114,14 +118,14 @@ void MainWindow::clickOnBrowseOutputDir()
 
 }
 
-void MainWindow::clickOnLoad()
+bool MainWindow::clickOnLoad()
 {
-    computeFile(mPathInput);
+    return computeFile(mPathInput);
 
 
 }
 
-void MainWindow::clickOnConvert()
+bool MainWindow::clickOnConvert()
 {
     QDir dir(mPathOutput);
 
@@ -132,16 +136,16 @@ void MainWindow::clickOnConvert()
 
 
         QString outputFilePath=mPathOutput+mPathInput.section("/",-1,-1).section(".",0,0)+".asvp";
-        qDebug()<<outputFilePath;
 
         QFile file(outputFilePath);
 
         // Ouvre le fichier en écriture (écrase le contenu existant)
         if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            qDebug() << "Erreur ouverture fichier";
-            return;
+            QMessageBox::warning(this, tr("SoundSpeed_Compute"),
+                                            QString("Unable to open the file : %1").arg(outputFilePath),
+                                            QMessageBox::Ok);
+            return false;
         }
-        ui->statusbar->showMessage("Copy completed");
         QTextStream out(&file);
 
         // Écriture dans le fichier
@@ -160,14 +164,24 @@ void MainWindow::clickOnConvert()
 
         }
         QApplication::restoreOverrideCursor();
-        ui->statusbar->showMessage("Copy completed");
+        ui->statusbar->showMessage("Export completed",10000);
 
         file.close();
+        return true;
 
     } else
     {
+        QMessageBox::warning(this, tr("SoundSpeed_Compute"),
+                                        QString("The output directory: %1 doesn't exist.\n"
+                                                "Please choose a valid directory").arg(mPathOutput),
+                                        QMessageBox::Ok);
+        if(mTimerExport->isActive())
+        {
+            ui->btn_Start->setChecked(false);
+            clickOnStart();
+        }
 
-        clickOnBrowseOutput();
+        return false;
 
     }
 }
@@ -225,18 +239,43 @@ void MainWindow::clickOnOpenDirectory()
 
 void MainWindow::clickOnStart()
 {
+
     if(ui->btn_Start->isChecked())
     {
+        QDir dirInput(mDirPathInput);
+        if(!dirInput.exists())
+        {
+            QMessageBox::warning(this, tr("SoundSpeed_Compute"),
+                                            QString("The input directory: %1 doesn't exist.\n"
+                                                    "Please choose a valid directory").arg(mPathOutput),
+                                            QMessageBox::Ok);
+            return;
+        }
+
+        QDir dirOutput(mPathOutput);
+        if(!dirOutput.exists())
+        {
+            QMessageBox::warning(this, tr("SoundSpeed_Compute"),
+                                            QString("The output directory: %1 doesn't exist.\n"
+                                                    "Please choose a valid directory").arg(mPathOutput),
+                                            QMessageBox::Ok);
+
+            return;
+        }
         ui->btn_Start->setText("Stop");
         mFileList=listFilteredFiles(mDirPathInput);
-        mTimerExport->setInterval(20000);
+        mTimerExport->setInterval(10000);
         mTimerExport->start();
+
+        mTimerRemainingTime->start(1000);
 
     }
     else
     {
         ui->btn_Start->setText("Start");
+        ui->l_remainingTime->setText("");
         mTimerExport->stop();
+        mTimerRemainingTime->stop();
     }
 
 
@@ -252,27 +291,48 @@ void MainWindow::clickOnAutoExport()
 
 void MainWindow::checkInputFiles()
 {
+    QDir dir(mDirPathInput);
+    bool bSuccess=false;
+    if(!dir.exists())
+    {
+        ui->btn_Start->setChecked(false);
+        clickOnStart();
+        QMessageBox::warning(this, tr("SoundSpeed_Compute"),
+                                        QString("The input directory: %1 doesn't exist.\n"
+                                                "Please choose a valid directory").arg(mDirPathInput),
+                                        QMessageBox::Ok);
+        return;
+    }
     QStringList currentList=listFilteredFiles(mDirPathInput);
+
     if(currentList.size()!=mFileList.size())
     {
+        ui->l_AutoExportStatus->setText("Last sync : "+QDateTime::currentDateTimeUtc().toString("dd/MM/yyyy hh:mm:ss"));
+
         // Convertir les QStringList en QSet pour faciliter la comparaison
            QSet<QString> set1(currentList.begin(), currentList.end());
            QSet<QString> set2(mFileList.begin(), mFileList.end());
-            qDebug()<<"currentList"<<currentList;
-            qDebug()<<"mFileList"<<mFileList;
+
            // Trouver les éléments uniques à list1 (présents dans list1 mais pas dans list2)
            QSet<QString> uniquesList1 = set1 - set2;
            for (const QString &element : uniquesList1) {
-               computeFile(mDirPathInput+element);
-               clickOnConvert();
+               bSuccess=computeFile(mDirPathInput+element);
+               if(bSuccess)
+               {
+                   bSuccess=clickOnConvert();
+                   if(bSuccess)
+                   {
+                       ui->l_AutoExportStatus->setText(ui->l_AutoExportStatus->text()+"\n"+element);
+                       mFileList.append(element);
+                   }
+
+               }
+
            }
-
-           mFileList=currentList;
-
 
 
     }
-    ui->l_AutoExportStatus->setText("Last sync : "+QDateTime::currentDateTimeUtc().toString("dd/MM/yyyy hh:mm:ss"));
+
 }
 
 MainWindow::dataSet MainWindow::prepareData(QVector<double> tab)
@@ -336,12 +396,11 @@ QStringList MainWindow::listFilteredFiles(const QString &path)
 
 }
 
-void MainWindow::computeFile(QString sPath)
+bool MainWindow::computeFile(QString sPath)
 {
     QFile *file=new QFile(sPath);
     QString sOneLine;
     QString sHeader;
-    qDebug()<<"ComputeFile"<<sPath;
 
     bool bDetect=false;
     int nLineCount=0;
@@ -363,7 +422,6 @@ void MainWindow::computeFile(QString sPath)
 
     if(file->open(QIODevice::ReadOnly))
     {
-        qDebug()<<"FileIsOpen";
         mTabData.clear();
         mStream=new QTextStream(file);
         mPathInput=sPath;
@@ -406,7 +464,6 @@ void MainWindow::computeFile(QString sPath)
                 if(nLineCount==1)
                 {
                     sHeader=sOneLine;
-                    qDebug()<<sHeader;
                 }
                 if(nLineCount>1)
                 {
@@ -422,7 +479,7 @@ void MainWindow::computeFile(QString sPath)
                         stSample.conductivity=dConductivity;
                         oneSample.setDatas(stSample);
                         stSample=oneSample.getDatas();
-                        //  qDebug()<<stSample.pressure<<stSample.temperature<<stSample.conductivity<<stSample.salinity<<stSample.soundSpeed;
+
                         mTabData.append(oneSample.getDatas());
                     }
                     i++;
@@ -434,20 +491,35 @@ void MainWindow::computeFile(QString sPath)
             // QCoreApplication::processEvents();
         }
         QApplication::restoreOverrideCursor();
-        ui->statusbar->showMessage("Recorded lines : "+QString::number(mTabData.size()));
+        ui->statusbar->showMessage("Computed lines : "+QString::number(mTabData.size()),10000);
 
         ui->btn_Export->setEnabled(true);
         ui->gb_Plots->setEnabled(true);
         ui->btn_Display->setEnabled(true);
+        file->close();
+        return true;
 
     }
     else
     {
-        ui->statusbar->showMessage(QString("Unable to open the file : %1").arg(sPath));
-        qDebug()<<"Unable to open the file : "+sPath;
-        file->close();
-        return;
+        ui->statusbar->showMessage(QString("Unable to open the file : %1").arg(sPath),10000);
+        QMessageBox::warning(this, tr("SoundSpeed_Compute"),
+                                        QString("Unable to open the file : %1").arg(sPath),
+                                        QMessageBox::Ok);
+        if(mTimerExport->isActive())
+        {
+            ui->btn_Start->setChecked(false);
+            clickOnStart();
+        }
+
+        return false;
     }
+}
+
+void MainWindow::remainingTime()
+{
+     int remainingSeconds = mTimerExport->remainingTime() / 1000;
+     ui->l_remainingTime->setText(QString("Next sync in : %1s").arg(remainingSeconds));
 }
 
 

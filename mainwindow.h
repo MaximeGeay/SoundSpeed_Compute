@@ -43,13 +43,15 @@ private slots:
     void clickOnBrowseInput();
     void clickOnBrowseOutput();
     void clickOnBrowseOutputDir();
-    void clickOnLoad();
-    void clickOnConvert();
+    bool clickOnLoad();
+    bool clickOnConvert();
     void clickOnDisplay();
     void clickOnOpenDirectory();
     void clickOnStart();
     void clickOnAutoExport();
     void checkInputFiles();
+    void remainingTime();
+
 
 private:
     Ui::MainWindow *ui;
@@ -66,8 +68,10 @@ private:
     dataSet prepareData(QVector<double> tab);
     void drawPlot(QVector<double> tabX,dataSet dataY,QString labelX,int color);
     QStringList listFilteredFiles(const QString &path);
-    void computeFile(QString sPath);
+    bool computeFile(QString sPath);
+
 
     QTimer *mTimerExport;
+    QTimer *mTimerRemainingTime;
 };
 #endif // MAINWINDOW_H
