@@ -44,13 +44,12 @@ MainWindow::MainWindow(QWidget *parent)
     ui->sp_Sampling->setValue(settings.value("sampling").toInt());
     ui->cb_AutoExport->setChecked(settings.value("AutoExport").toBool());
     clickOnAutoExport();
-    //ui->gb_AutoExport->setEnabled(ui->cb_AutoExport->isChecked());
 
     mTimerExport=new QTimer;
     mTimerRemainingTime=new QTimer;
 
     QObject::connect(ui->btn_BrowseInput,&QToolButton::clicked,this,&MainWindow::clickOnBrowseInput);
-    QObject::connect(ui->btn_BrowseOutput,&QToolButton::clicked,this,&MainWindow::clickOnBrowseOutput); 
+    QObject::connect(ui->btn_BrowseOutput,&QToolButton::clicked,this,&MainWindow::clickOnBrowseOutput);
     QObject::connect(ui->btn_BrowseOutputSync,&QToolButton::clicked,this,&MainWindow::clickOnBrowseOutput);
     QObject::connect(ui->btn_Compute,&QPushButton::clicked,this,&MainWindow::clickOnLoad);
     QObject::connect(ui->btn_Export,&QPushButton::clicked,this,&MainWindow::clickOnConvert);
@@ -67,12 +66,6 @@ MainWindow::MainWindow(QWidget *parent)
     QObject::connect(mRapidCast,&RapidCast::fileDownloaded,mPositionRecord,&PositionRecord::setGPSOnFile);
     QObject::connect(ui->actionQuit,&QAction::triggered,this,&MainWindow::close);
     QObject::connect(ui->actionReadMe,&QAction::triggered,this,&MainWindow::clickOnAbout);
-    /*
-    QObject::connect(ui->actionExit,&QAction::triggered,this,&MainWindow::close);   
-    QObject::connect(ui->actionExit,&QAction::triggered,mRapidCast,&RapidCast::close);
-    QObject::connect(ui->actionAbout,&QAction::triggered,this,&MainWindow::clickOnAbout);
-    QObject::connect(ui->actionRapidCast,&QAction::triggered,this->mRapidCast,&RapidCast::show);*/
-
 
 }
 
@@ -88,11 +81,7 @@ void MainWindow::clickOnBrowseInput()
     QString path=QFileDialog::getOpenFileName(this,tr("Sélectionner un fichier vp2"),mPathInput.section(mPathInput.section("/",-1),0),"*.vp2");
 
 
-    if(path.isEmpty())
-    {
-
-    }
-    else
+    if(!path.isEmpty())
     {
         mPathInput=path;
         mDirPathInput=path.section(path.section("/",-1,-1),0,0);
@@ -173,8 +162,8 @@ bool MainWindow::clickOnConvert()
         // Ouvre le fichier en écriture (écrase le contenu existant)
         if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
             QMessageBox::warning(this, tr("SoundSpeed_Compute"),
-                                            QString("Unable to open the file : %1").arg(outputFilePath),
-                                            QMessageBox::Ok);
+                                 QString("Unable to open the file : %1").arg(outputFilePath),
+                                 QMessageBox::Ok);
             return false;
         }
         QTextStream out(&file);
@@ -203,9 +192,9 @@ bool MainWindow::clickOnConvert()
     } else
     {
         QMessageBox::warning(this, tr("SoundSpeed_Compute"),
-                                        QString("The output directory: %1 doesn't exist.\n"
-                                                "Please choose a valid directory").arg(mPathOutput),
-                                        QMessageBox::Ok);
+                             QString("The output directory: %1 doesn't exist.\n"
+                                     "Please choose a valid directory").arg(mPathOutput),
+                             QMessageBox::Ok);
         if(mTimerExport->isActive())
         {
             ui->btn_Start->setChecked(false);
@@ -277,9 +266,9 @@ void MainWindow::clickOnStart()
         if(!dirInput.exists())
         {
             QMessageBox::warning(this, tr("SoundSpeed_Compute"),
-                                            QString("The input directory: %1 doesn't exist.\n"
-                                                    "Please choose a valid directory").arg(mPathOutput),
-                                            QMessageBox::Ok);
+                                 QString("The input directory: %1 doesn't exist.\n"
+                                         "Please choose a valid directory").arg(mPathOutput),
+                                 QMessageBox::Ok);
             return;
         }
 
@@ -287,9 +276,9 @@ void MainWindow::clickOnStart()
         if(!dirOutput.exists())
         {
             QMessageBox::warning(this, tr("SoundSpeed_Compute"),
-                                            QString("The output directory: %1 doesn't exist.\n"
-                                                    "Please choose a valid directory").arg(mPathOutput),
-                                            QMessageBox::Ok);
+                                 QString("The output directory: %1 doesn't exist.\n"
+                                         "Please choose a valid directory").arg(mPathOutput),
+                                 QMessageBox::Ok);
 
             return;
         }
@@ -323,7 +312,7 @@ void MainWindow::clickOnAutoExport()
     {
         ui->gb_AutoExport->hide();
     }
-   // ui->gb_AutoExport->setEnabled(ui->cb_AutoExport->isChecked());
+
     QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
     settings.setValue("AutoExport",ui->cb_AutoExport->isChecked());
 }
@@ -337,9 +326,9 @@ void MainWindow::checkInputFiles()
         ui->btn_Start->setChecked(false);
         clickOnStart();
         QMessageBox::warning(this, tr("SoundSpeed_Compute"),
-                                        QString("The input directory: %1 doesn't exist.\n"
-                                                "Please choose a valid directory").arg(mDirPathInput),
-                                        QMessageBox::Ok);
+                             QString("The input directory: %1 doesn't exist.\n"
+                                     "Please choose a valid directory").arg(mDirPathInput),
+                             QMessageBox::Ok);
         return;
     }
     QStringList currentList=listFilteredFiles(mDirPathInput);
@@ -349,25 +338,25 @@ void MainWindow::checkInputFiles()
         ui->l_AutoExportStatus->setText("Last sync : "+QDateTime::currentDateTimeUtc().toString("dd/MM/yyyy hh:mm:ss"));
 
         // Convertir les QStringList en QSet pour faciliter la comparaison
-           QSet<QString> set1(currentList.begin(), currentList.end());
-           QSet<QString> set2(mFileList.begin(), mFileList.end());
+        QSet<QString> set1(currentList.begin(), currentList.end());
+        QSet<QString> set2(mFileList.begin(), mFileList.end());
 
-           // Trouver les éléments uniques à list1 (présents dans list1 mais pas dans list2)
-           QSet<QString> uniquesList1 = set1 - set2;
-           for (const QString &element : uniquesList1) {
-               bSuccess=computeFile(mDirPathInput+element);
-               if(bSuccess)
-               {
-                   bSuccess=clickOnConvert();
-                   if(bSuccess)
-                   {
-                       ui->l_AutoExportStatus->setText(ui->l_AutoExportStatus->text()+"\n"+element);
-                       mFileList.append(element);
-                   }
+        // Trouver les éléments uniques à list1 (présents dans list1 mais pas dans list2)
+        QSet<QString> uniquesList1 = set1 - set2;
+        for (const QString &element : uniquesList1) {
+            bSuccess=computeFile(mDirPathInput+element);
+            if(bSuccess)
+            {
+                bSuccess=clickOnConvert();
+                if(bSuccess)
+                {
+                    ui->l_AutoExportStatus->setText(ui->l_AutoExportStatus->text()+"\n"+element);
+                    mFileList.append(element);
+                }
 
-               }
+            }
 
-           }
+        }
 
 
     }
@@ -379,64 +368,64 @@ void MainWindow::checkInputFiles()
 void MainWindow::clickOnAbout()
 {
     QDialog *dlg = new QDialog(this);
-        dlg->setWindowTitle("About");
-        dlg->setMinimumSize(500, 400);
+    dlg->setWindowTitle("About");
+    dlg->setMinimumSize(500, 400);
 
-        QVBoxLayout *mainLayout = new QVBoxLayout(dlg);
+    QVBoxLayout *mainLayout = new QVBoxLayout(dlg);
 
-        // ---- Header (logo + title) ----
-        QHBoxLayout *headerLayout = new QHBoxLayout();
+    // ---- Header (logo + title) ----
+    QHBoxLayout *headerLayout = new QHBoxLayout();
 
-        QLabel *logo = new QLabel();
-        logo->setPixmap(QPixmap(":/iconGraphe.ico").scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    QLabel *logo = new QLabel();
+    logo->setPixmap(QPixmap(":/iconGraphe.ico").scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation));
 
-        QVBoxLayout *titleLayout = new QVBoxLayout();
-        QLabel *appName = new QLabel(QString("<b>%1</b>").arg(QCoreApplication::applicationName()));
-        QLabel *lversion = new QLabel(QCoreApplication::applicationVersion());
+    QVBoxLayout *titleLayout = new QVBoxLayout();
+    QLabel *appName = new QLabel(QString("<b>%1</b>").arg(QCoreApplication::applicationName()));
+    QLabel *lversion = new QLabel(QCoreApplication::applicationVersion());
 
-        titleLayout->addWidget(appName);
-        titleLayout->addWidget(lversion);
+    titleLayout->addWidget(appName);
+    titleLayout->addWidget(lversion);
 
-        headerLayout->addWidget(logo);
-        headerLayout->addLayout(titleLayout);
-        headerLayout->addStretch();
+    headerLayout->addWidget(logo);
+    headerLayout->addLayout(titleLayout);
+    headerLayout->addStretch();
 
-        mainLayout->addLayout(headerLayout);
+    mainLayout->addLayout(headerLayout);
 
-        // ---- Description ----
-        QLabel *desc = new QLabel(
-            "Utility extending Valeport Connect functionality for RapidCast Pro probes.<br>"
-            "Supports Bluetooth communication, VP2 processing, and ASVP export."
-        );
-        desc->setWordWrap(true);
-        mainLayout->addWidget(desc);
+    // ---- Description ----
+    QLabel *desc = new QLabel(
+                "Utility extending Valeport Connect functionality for RapidCast Pro probes.<br>"
+                "Supports Bluetooth communication, VP2 processing, and ASVP export."
+                );
+    desc->setWordWrap(true);
+    mainLayout->addWidget(desc);
 
-        // ---- GitHub link ----
-        QLabel *link = new QLabel(
-            "<a href=\"https://github.com/yourrepo\">GitHub Repository</a>"
-        );
-        link->setTextFormat(Qt::RichText);
-        link->setTextInteractionFlags(Qt::TextBrowserInteraction);
-        link->setOpenExternalLinks(true);
+    // ---- GitHub link ----
+    QLabel *link = new QLabel(
+                "<a href=\"https://github.com/MaximeGeay/RapidCast_Utility\">GitHub Repository</a>"
+                );
+    link->setTextFormat(Qt::RichText);
+    link->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    link->setOpenExternalLinks(true);
 
-        mainLayout->addWidget(link);
+    mainLayout->addWidget(link);
 
-        // ---- README viewer (optionnel) ----
-        QTextBrowser *readme = new QTextBrowser();
-        QFile file(":/readme.md");
-        if (file.open(QIODevice::ReadOnly | QIODevice::Text))
-        {
-            readme->setMarkdown(file.readAll());
-        }
-        mainLayout->addWidget(readme);
+    // ---- README viewer (optionnel) ----
+    QTextBrowser *readme = new QTextBrowser();
+    QFile file(":/readme.md");
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text))
+    {
+        readme->setMarkdown(file.readAll());
+    }
+    mainLayout->addWidget(readme);
 
-        // ---- Close button ----
-        QPushButton *closeBtn = new QPushButton("Close");
-        connect(closeBtn, &QPushButton::clicked, dlg, &QDialog::accept);
+    // ---- Close button ----
+    QPushButton *closeBtn = new QPushButton("Close");
+    connect(closeBtn, &QPushButton::clicked, dlg, &QDialog::accept);
 
-        mainLayout->addWidget(closeBtn);
+    mainLayout->addWidget(closeBtn);
 
-        dlg->exec();
+    dlg->exec();
 }
 
 
@@ -484,10 +473,10 @@ void MainWindow::drawPlot(QVector<double> tabX, dataSet dataY, QString labelX, i
 QStringList MainWindow::listFilteredFiles(const QString &path)
 {
 
-        QDir dir(path);
-        QStringList files;
-        if (dir.exists())
-        {
+    QDir dir(path);
+    QStringList files;
+    if (dir.exists())
+    {
 
         // Filtre pour les fichiers .txt et .png
         QStringList filters;
@@ -495,9 +484,9 @@ QStringList MainWindow::listFilteredFiles(const QString &path)
 
         // Applique le filtre
         files = dir.entryList(filters, QDir::Files | QDir::NoDotAndDotDot);
-        }
+    }
 
-        return files;
+    return files;
 
 }
 
@@ -602,8 +591,8 @@ bool MainWindow::computeFile(QString sPath)
     {
         ui->statusbar->showMessage(QString("Unable to open the file : %1").arg(sPath),10000);
         QMessageBox::warning(this, tr("SoundSpeed_Compute"),
-                                        QString("Unable to open the file : %1").arg(sPath),
-                                        QMessageBox::Ok);
+                             QString("Unable to open the file : %1").arg(sPath),
+                             QMessageBox::Ok);
         if(mTimerExport->isActive())
         {
             ui->btn_Start->setChecked(false);
@@ -616,8 +605,8 @@ bool MainWindow::computeFile(QString sPath)
 
 void MainWindow::remainingTime()
 {
-     int remainingSeconds = mTimerExport->remainingTime() / 1000;
-     ui->l_remainingTime->setText(QString("Next sync in : %1s").arg(remainingSeconds));
+    int remainingSeconds = mTimerExport->remainingTime() / 1000;
+    ui->l_remainingTime->setText(QString("Next sync in : %1s").arg(remainingSeconds));
 }
 
 void MainWindow::gpsReceived()
