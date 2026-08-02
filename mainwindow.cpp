@@ -1,13 +1,31 @@
+#include <QProcess>
+#include <QStatusBar>
+#include <QMessageBox>
+#include <QFileDialog>
+#include <QSettings>
+#include <QFile>
+#include <QVector>
+#include <QDesktopServices>
+#include <QUrl>
+#include <QTimer>
+#include <QFileInfo>
+#include <QDebug>
+
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 
-#define version "Sound Speed Compute - RapidCast to ASVP- version 0.2"
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
-    this->setWindowTitle(version);
+    this->setWindowTitle(QCoreApplication::applicationName()+" - "+QCoreApplication::applicationVersion());
+    mRapidCast= new RapidCast;
+    ui->tabWidget_Main->insertTab(0,mRapidCast,"RapidCast");
+    mPositionRecord=new PositionRecord;
+    ui->tabWidget_Main->addTab(mPositionRecord,"Position Log");
+    ui->gb_AutoExport->hide();
+    ui->tabWidget_Main->setCurrentIndex(0);
 
 
     QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
@@ -25,7 +43,8 @@ MainWindow::MainWindow(QWidget *parent)
     ui->le_PathOutputSync->setText(mPathOutput);
     ui->sp_Sampling->setValue(settings.value("sampling").toInt());
     ui->cb_AutoExport->setChecked(settings.value("AutoExport").toBool());
-    ui->gb_AutoExport->setEnabled(ui->cb_AutoExport->isChecked());
+    clickOnAutoExport();
+    //ui->gb_AutoExport->setEnabled(ui->cb_AutoExport->isChecked());
 
     mTimerExport=new QTimer;
     mTimerRemainingTime=new QTimer;
@@ -42,6 +61,18 @@ MainWindow::MainWindow(QWidget *parent)
     QObject::connect(ui->cb_AutoExport,&QCheckBox::toggled,this,&MainWindow::clickOnAutoExport);
     QObject::connect(mTimerExport,&QTimer::timeout,this,&MainWindow::checkInputFiles);
     QObject::connect(mTimerRemainingTime,&QTimer::timeout,this,&MainWindow::remainingTime);
+    QObject::connect(mPositionRecord,&PositionRecord::gpsOK,mRapidCast,&RapidCast::gpsOK);
+    QObject::connect(mPositionRecord,&PositionRecord::infos,mRapidCast,&RapidCast::statusMsg);
+    QObject::connect(mPositionRecord,&PositionRecord::gpsOK,this,&MainWindow::gpsReceived);
+    QObject::connect(mRapidCast,&RapidCast::fileDownloaded,mPositionRecord,&PositionRecord::setGPSOnFile);
+    QObject::connect(ui->actionQuit,&QAction::triggered,this,&MainWindow::close);
+    QObject::connect(ui->actionReadMe,&QAction::triggered,this,&MainWindow::clickOnAbout);
+    /*
+    QObject::connect(ui->actionExit,&QAction::triggered,this,&MainWindow::close);   
+    QObject::connect(ui->actionExit,&QAction::triggered,mRapidCast,&RapidCast::close);
+    QObject::connect(ui->actionAbout,&QAction::triggered,this,&MainWindow::clickOnAbout);
+    QObject::connect(ui->actionRapidCast,&QAction::triggered,this->mRapidCast,&RapidCast::show);*/
+
 
 }
 
@@ -157,7 +188,7 @@ bool MainWindow::clickOnConvert()
             currentSample=it.next();
 
 
-            out <<currentSample.pressure;
+            out <<currentSample.depth;
             out<<" ";
             out<<currentSample.soundSpeed;
             out<<"\n";
@@ -201,7 +232,7 @@ void MainWindow::clickOnDisplay()
     while (it.hasNext())
     {
         currentData=it.next();
-        tabPressure.append(-currentData.pressure);
+        tabPressure.append(-currentData.depth);
         tabTemperature.append(currentData.temperature);
         tabConductivity.append(currentData.conductivity);
         tabSalinity.append(currentData.salinity);
@@ -284,7 +315,15 @@ void MainWindow::clickOnStart()
 void MainWindow::clickOnAutoExport()
 {
 
-    ui->gb_AutoExport->setEnabled(ui->cb_AutoExport->isChecked());
+    if(ui->cb_AutoExport->isChecked())
+    {
+        ui->gb_AutoExport->show();
+    }
+    else
+    {
+        ui->gb_AutoExport->hide();
+    }
+   // ui->gb_AutoExport->setEnabled(ui->cb_AutoExport->isChecked());
     QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
     settings.setValue("AutoExport",ui->cb_AutoExport->isChecked());
 }
@@ -334,6 +373,72 @@ void MainWindow::checkInputFiles()
     }
 
 }
+
+
+
+void MainWindow::clickOnAbout()
+{
+    QDialog *dlg = new QDialog(this);
+        dlg->setWindowTitle("About");
+        dlg->setMinimumSize(500, 400);
+
+        QVBoxLayout *mainLayout = new QVBoxLayout(dlg);
+
+        // ---- Header (logo + title) ----
+        QHBoxLayout *headerLayout = new QHBoxLayout();
+
+        QLabel *logo = new QLabel();
+        logo->setPixmap(QPixmap(":/iconGraphe.ico").scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+
+        QVBoxLayout *titleLayout = new QVBoxLayout();
+        QLabel *appName = new QLabel(QString("<b>%1</b>").arg(QCoreApplication::applicationName()));
+        QLabel *lversion = new QLabel(QCoreApplication::applicationVersion());
+
+        titleLayout->addWidget(appName);
+        titleLayout->addWidget(lversion);
+
+        headerLayout->addWidget(logo);
+        headerLayout->addLayout(titleLayout);
+        headerLayout->addStretch();
+
+        mainLayout->addLayout(headerLayout);
+
+        // ---- Description ----
+        QLabel *desc = new QLabel(
+            "Utility extending Valeport Connect functionality for RapidCast Pro probes.<br>"
+            "Supports Bluetooth communication, VP2 processing, and ASVP export."
+        );
+        desc->setWordWrap(true);
+        mainLayout->addWidget(desc);
+
+        // ---- GitHub link ----
+        QLabel *link = new QLabel(
+            "<a href=\"https://github.com/yourrepo\">GitHub Repository</a>"
+        );
+        link->setTextFormat(Qt::RichText);
+        link->setTextInteractionFlags(Qt::TextBrowserInteraction);
+        link->setOpenExternalLinks(true);
+
+        mainLayout->addWidget(link);
+
+        // ---- README viewer (optionnel) ----
+        QTextBrowser *readme = new QTextBrowser();
+        QFile file(":/readme.md");
+        if (file.open(QIODevice::ReadOnly | QIODevice::Text))
+        {
+            readme->setMarkdown(file.readAll());
+        }
+        mainLayout->addWidget(readme);
+
+        // ---- Close button ----
+        QPushButton *closeBtn = new QPushButton("Close");
+        connect(closeBtn, &QPushButton::clicked, dlg, &QDialog::accept);
+
+        mainLayout->addWidget(closeBtn);
+
+        dlg->exec();
+}
+
 
 MainWindow::dataSet MainWindow::prepareData(QVector<double> tab)
 {
@@ -404,11 +509,9 @@ bool MainWindow::computeFile(QString sPath)
 
     bool bDetect=false;
     int nLineCount=0;
-    bool bDateCount=true;
-    bool bLatCount=false;
-    bool bLongCount=true;
 
-    double dPressure=0;
+
+    double dDepth=0;
     double dTemperature=0;
     double dConductivity=0;
 
@@ -432,28 +535,23 @@ bool MainWindow::computeFile(QString sPath)
         while(!mStream->atEnd())
         {
             sOneLine=mStream->readLine();
-            if(sOneLine.contains("DataStartTime")&&bDateCount)
+            if(sOneLine.contains("DataStartTime"))
             {
                 mFileDate=QDateTime::fromString(sOneLine,"yyyy/MM/dd hh:mm:ss");
-                bDateCount=false;
+
             }
 
-            if(sOneLine.contains("Latitude")&&bLatCount)
+            if(sOneLine.contains("Latitude"))
             {
                 mLatitude=sOneLine.section("=",-1,-1);
             }
-            else
-            {
-                bLatCount=true;
-            }
-            if(sOneLine.contains("Longitude")&&bLongCount)
+
+
+            if(sOneLine.contains("Longitude"))
             {
                 mLongitude=sOneLine.section("=",-1,-1);
             }
-            else
-            {
-                bLongCount=true;
-            }
+
             if(!bDetect)
             {
                 if(sOneLine.contains("[DATA]"))
@@ -470,11 +568,11 @@ bool MainWindow::computeFile(QString sPath)
                     if(i==nSampling)
                     {
                         i=0;
-                        dPressure=sOneLine.section("\t",1,1).toDouble();
-                        dTemperature=sOneLine.section("\t",2,2).toDouble();
+                        dDepth=sOneLine.section("\t",2,2).toDouble();
+                        dTemperature=sOneLine.section("\t",3,3).toDouble();
                         dConductivity=sOneLine.section("\t",-1,-1).toDouble();
 
-                        stSample.pressure=dPressure;
+                        stSample.depth=dDepth;
                         stSample.temperature=dTemperature;
                         stSample.conductivity=dConductivity;
                         oneSample.setDatas(stSample);
@@ -520,6 +618,11 @@ void MainWindow::remainingTime()
 {
      int remainingSeconds = mTimerExport->remainingTime() / 1000;
      ui->l_remainingTime->setText(QString("Next sync in : %1s").arg(remainingSeconds));
+}
+
+void MainWindow::gpsReceived()
+{
+    mRapidCast->gpsOK();
 }
 
 

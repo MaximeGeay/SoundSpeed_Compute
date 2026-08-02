@@ -2,23 +2,12 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
-#include <QProcess>
-#include <QStatusBar>
-#include <QMessageBox>
-#include <QFileDialog>
-#include <QSettings>
-#include <QFile>
-#include <QVector>
 #include <QDateTime>
-#include <QDesktopServices>
-#include <QUrl>
-#include <QTimer>
-#include <QFileInfo>
 
-
-#include <QDebug>
 #include "ctddata.h"
 #include "graphe.h"
+#include "rapidcast.h"
+#include "positionrecord.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -50,11 +39,16 @@ private slots:
     void clickOnStart();
     void clickOnAutoExport();
     void checkInputFiles();
+    void clickOnAbout();
     void remainingTime();
+    void gpsReceived();
+
 
 
 private:
     Ui::MainWindow *ui;
+    RapidCast* mRapidCast;
+    PositionRecord* mPositionRecord;
     ctdData mCTD;
     QString mPathInput;
     QString mDirPathInput;
@@ -69,9 +63,11 @@ private:
     void drawPlot(QVector<double> tabX,dataSet dataY,QString labelX,int color);
     QStringList listFilteredFiles(const QString &path);
     bool computeFile(QString sPath);
+    bool mComputing=false;
 
 
     QTimer *mTimerExport;
     QTimer *mTimerRemainingTime;
+
 };
 #endif // MAINWINDOW_H

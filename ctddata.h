@@ -20,14 +20,14 @@ public:
         double salinity=0;
         double conductivity=0;
         double soundSpeed=0;
-        double pressure=0;
+        double depth=0;
         bool dispo=false;
 
     };
     stCTD getDatas();
     void setDatas(stCTD datas);
     void computeDatas(stCTD *ctd);
-    double getPressure();
+    double getDepth();
     double getSoundSpeed();
 
 

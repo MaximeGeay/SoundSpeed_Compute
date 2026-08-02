@@ -1,6 +1,6 @@
 QT       += core gui printsupport
 
-greaterThan(QT_MAJOR_VERSION, 4): QT += widgets concurrent
+greaterThan(QT_MAJOR_VERSION, 4): QT += widgets concurrent network serialport positioning
 
 CONFIG += c++11
 
@@ -16,22 +16,34 @@ DEFINES += QT_DEPRECATED_WARNINGS
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
 
 SOURCES += \
+    GpsDialog.cpp \
+    GpsInputWidget.cpp \
     ctddata.cpp \
     graphe.cpp \
     main.cpp \
     mainwindow.cpp \
-    qcustomplot.cpp
+    positionrecord.cpp \
+    qcustomplot.cpp \
+    rapidcast.cpp \
+    sensordialog.cpp
 
 HEADERS += \
+    GpsDialog.h \
+    GpsInputWidget.h \
     ctddata.h \
     graphe.h \
     mainwindow.h \
-    qcustomplot.h
+    positionrecord.h \
+    qcustomplot.h \
+    rapidcast.h \
+    sensordialog.h
 
 FORMS += \
     ctddata.ui \
     graphe.ui \
-    mainwindow.ui
+    mainwindow.ui \
+    positionrecord.ui \
+    rapidcast.ui
 
 RC_ICONS = IconGraphe.ico
 
@@ -40,7 +52,8 @@ qnx: target.path = /tmp/$${TARGET}/bin
 else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
 
-DISTFILES +=
+DISTFILES += \
+    Led_On.png
 
 RESOURCES += \
     Ressources.qrc
