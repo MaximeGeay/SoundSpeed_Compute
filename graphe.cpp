@@ -30,34 +30,6 @@ void Graphe::resizeEvent(QResizeEvent *event)
 
 void Graphe::setData(QVector<double> TabData, QVector<double> TabPressure)
 {
-   /* QList<QVector <double>> TabDataList;
-    QVector<double> vdTabDate;
-    QFuture<QVector<double>> futureDate = QtConcurrent::run(this,&Graphe::convertDateToDouble,TabDate);
-
-
-    QFuture<QList<QVector <double>>> futureData = QtConcurrent::run(this,&Graphe::convertRowToCol,TabData);
-
-
-    vdTabDate=futureDate.result();
-    TabDataList=futureData.result();
-     QVector<double>unVecData;
-    if(TabDataList.size()==mListSerie.size())
-    {
-        int n=0;
-        QListIterator<QVector<double>>it(TabDataList);
-        while(it.hasNext())
-        {
-            unVecData=it.next();
-            mListSerie[n].courbe->setData(vdTabDate,unVecData);
-            n++;
-        }
-    }*/
-/*
-    mdtDebut=TabDate.first();
-    mdtFin=TabDate.last();
-
-    setX(mdtDebut,mdtFin);*/
-
     mSerie.courbe->setData(TabData,TabPressure);
 }
 
@@ -101,7 +73,7 @@ void Graphe::initGraphe(double dMin,double dMax,double pressDebut,double pressFi
     this->setWindowTitle(mSerie.label);
 
     ui->GRF->setInteractions(QCP::iRangeDrag|QCP::iRangeZoom|QCP::iSelectPlottables);
-    ui->GRF->setSelectionTolerance(20);
+    ui->GRF->setSelectionTolerance(30);
 
     ui->GRF->axisRect()->setRangeZoom(Qt::Vertical);
 
@@ -109,11 +81,6 @@ void Graphe::initGraphe(double dMin,double dMax,double pressDebut,double pressFi
     ui->GRF->axisRect()->setRangeDragAxes(ui->GRF->xAxis,ui->GRF->yAxis);
 
     setY(mPressMin,mPressMax);
-
-   /* QSharedPointer<QCPAxisTickerDateTime> dateTicker(new QCPAxisTickerDateTime);
-    dateTicker->setDateTimeSpec(Qt::TimeSpec::UTC);
-    dateTicker->setDateTimeFormat("HH:mm:ss");
-    ui->GRF->xAxis->setTicker(dateTicker);*/
 
     ui->GRF->yAxis->setLabel("Depth (m)");
     ui->GRF->xAxis->setLabel(mSerie.label);

@@ -5,6 +5,8 @@
 #include <QListView>
 #include <QStandardItem>
 #include <QMessageBox>
+#include <QFileDialog>
+#include <QDesktopServices>
 
 #include "positionrecord.h"
 #include "rapidcast.h"
@@ -32,12 +34,11 @@ RapidCast::RapidCast(QWidget *parent) :
     ui->listFiles->horizontalHeader()->setMinimumSectionSize(150);
 
     initListModel();
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
     QObject::connect(mSensorIn,&SensorDialog::errorString,this,&RapidCast::errorMsg);
     QObject::connect(mSensorIn,&SensorDialog::statusString,this,&RapidCast::statusMsg);
     QObject::connect(ui->btn_Refresh,&QPushButton::clicked,this,&RapidCast::majInfoIn);
     QObject::connect(ui->btn_Connect,&QPushButton::clicked,this,&RapidCast::clickOnConnect);
-    //QObject::connect(mSensorIn,&SensorDialog::dataReceived,this,&RapidCast::readData);
     QObject::connect(ui->btn_Clear,&QPushButton::clicked,ui->te_term,&QPlainTextEdit::clear);
     QObject::connect(ui->btn_send,&QPushButton::clicked,this,&RapidCast::clickOnSend);
     QObject::connect(ui->le_output,&QLineEdit::returnPressed,this,&RapidCast::clickOnSend);
@@ -47,22 +48,25 @@ RapidCast::RapidCast(QWidget *parent) :
     QObject::connect(ui->btn_ListToday,&QPushButton::clicked,this,&RapidCast::clickOnTodayFiles);
     QObject::connect(ui->btn_ListYesterday,&QPushButton::clicked,this,&RapidCast::clickOnYesterdayFiles);
     QObject::connect(mSensorIn,&SensorDialog::frameReceived,this,&RapidCast::readFrame);
-    //  QObject::connect(mSensorIn,&SensorDialog::dataSent,this,&RapidCast::sendCommandList);
     QObject::connect(mSensorIn,&SensorDialog::dataSent,this,&RapidCast::dataSent);
     QObject::connect(ui->btn_Download,&QPushButton::clicked,this,&RapidCast::clickOnDownLoad);
     QObject::connect(mTimeout,&QTimer::timeout,this,&RapidCast::affAlive);
     QObject::connect(mTimeoutListAll,&QTimer::timeout,this,&RapidCast::timeoutDir);
     QObject::connect(mTimeoutSender,&QTimer::timeout,this,&RapidCast::sendCommandList);
     QObject::connect(mTimeoutGPS,&QTimer::timeout,this,&RapidCast::gpsTimeout);
+    QObject::connect(ui->btn_BrowseInputDir,&QPushButton::clicked,this,&RapidCast::clickOnBrowseDir);
+    QObject::connect(ui->btn_Vp2Open,&QPushButton::clicked,this,&RapidCast::clickOnOpenDirectory);
 
 
 
     mSerialSettingsIn.portname=settings.value("RapidCast/PortNameIn","").toString();
     mSerialSettingsIn.baudrate=settings.value("RapidCast/BaudRateIn","230400").toString();
-    mSerialSettingsIn.parity=settings.value("RapidCast/ParityIn","Aucune").toString();
+    mSerialSettingsIn.parity=settings.value("RapidCast/ParityIn","None").toString();
     mSerialSettingsIn.databits=settings.value("RapidCast/DatabitsIn","8").toString();
     mSerialSettingsIn.stopbits=settings.value("RapidCast/StopbitsIn","1").toString();
     mSleepMode=settings.value("RapidCast/SleepMode",false).toBool();
+    ui->l_LedGPS->setStyleSheet("QLabel { background-color: grey; border-radius: 10px; }");
+    ui->l_LedSleep->setStyleSheet("QLabel { background-color: grey; border-radius: 10px; }");
 
     majInfoIn();
 
@@ -72,7 +76,6 @@ RapidCast::RapidCast(QWidget *parent) :
     ui->cb_Stopbits->setCurrentIndex(ui->cb_Stopbits->findText(mSerialSettingsIn.stopbits));
     ui->progressBar->hide();
 
-    // ui->l_LedSleep->setStyleSheet("QLabel { background-color: grey; border-radius: 10px; }");
     affConnec(true);
 
     timeoutTrig();
@@ -96,8 +99,6 @@ void RapidCast::gpsTimeout()
 }
 void RapidCast::clickOnConnect()
 {
-
-    //affConnec(ui->btn_Connect->isChecked());
     if(ui->btn_Connect->isChecked())
     {
         initCOMInput();
@@ -122,9 +123,16 @@ void RapidCast::errorMsg(QString sMsg)
 
 void RapidCast::statusMsg(QString sMsg)
 {
-   // qDebug()<<sMsg;
     ui->l_Status->setText(sMsg);
 }
+
+void RapidCast::setVP2Dir(QString sDir)
+{
+    mDirVP2=sDir;
+    ui->le_PathInputDir->setText(sDir);
+}
+
+
 
 void RapidCast::majInfoIn()
 {
@@ -185,17 +193,12 @@ void RapidCast::clickOnListAllFiles()
     mReadyToCheckDays=false;
     mMonthDone=false;
     mDaysDone=false;
-    // sendCommand("$421;0");
     QString sMsg = QString("$406;\%1").arg("\\" + mParam.sInstSerial);
     mCommandList.append(sMsg);
     mCommandList.append("$400");
-    //mCommandList.append("$028");
 
     sendCommandList();
 
-
-
-    //sendCommand("$400");
 }
 
 void RapidCast::clickOnTodayFiles()
@@ -237,7 +240,7 @@ void RapidCast::clickOnDownLoad()
         QString sMsg="$406;\\"+mParam.sInstSerial+"\\"+sDayPath;
 
 
-        QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+        QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
         QString dirPath=settings.value("input_dirpath").toString();
         QDir dir(dirPath);
 
@@ -289,10 +292,24 @@ void RapidCast::clickOnGetSerial()
     sendCommand("$010");
 }
 
+void RapidCast::clickOnBrowseDir()
+{
+    QString path=QFileDialog::getExistingDirectory(this,tr("Select the VP2 destination folder"),mDirVP2+"/");
+    if(!path.isEmpty())
+        emit VP2DirHaschanged(mDirVP2);
+
+
+}
+
+void RapidCast::clickOnOpenDirectory()
+{
+    QDesktopServices::openUrl(QUrl::fromLocalFile(mDirVP2));
+}
+
 
 void RapidCast::readFrame(QString oneFrame)
 {
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
 
     mParam.bAlive=true;
 
@@ -320,13 +337,10 @@ void RapidCast::readFrame(QString oneFrame)
             QString sPath=oneFrame.section("\t",0,0);
             QString sFile=oneFrame.section("\t",-1);
             QStandardItem *DateItem = new QStandardItem(oneFrame.section("\t",0,1));
-            //DateItem->setTextAlignment(Qt::AlignCenter);
             mOneFileItems.append(DateItem);
             QStandardItem *SizeItem = new QStandardItem(oneFrame.section("\t",2,2));
-            //SizeItem->setTextAlignment(Qt::AlignCenter);
             mOneFileItems.append(SizeItem);
             QStandardItem *FileItem = new QStandardItem(oneFrame.section("\t",-1).remove("\r\n"));
-            //FileItem->setTextAlignment(Qt::AlignCenter);
             mOneFileItems.append(FileItem);
 
             fillListModel();
@@ -494,6 +508,8 @@ void RapidCast::timeoutTrig()
     {
         mListAll=false;
         mDownloadPending=false;
+        ui->progressBar->hide();
+        ui->btn_Download->show();
         mDownloadHasStarted=false;
         mLastCommand.clear();
         mAnswerReceived=true;
@@ -515,7 +531,7 @@ void RapidCast::timeoutTrig()
         }
     }
 
-    mTimeout->start(30000);
+    mTimeout->start(20000);
 
 }
 
@@ -530,7 +546,6 @@ void RapidCast::sendCommandList()
 
             mCommandList.removeFirst();
         }
-        //mTimeoutSender->start(200);
     }
 
 }
@@ -549,7 +564,7 @@ void RapidCast::initCOMInput()
     {
         ui->l_Status->setText(QString("%1 is connected : waiting for the probe").arg(mSerialSettingsIn.portname));
         affConnec(false);
-        QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+        QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
 
         settings.setValue("RapidCast/PortNameIn",mSerialSettingsIn.portname);
         settings.setValue("RapidCast/BaudRateIn",mSerialSettingsIn.baudrate);
@@ -591,10 +606,6 @@ void RapidCast::affConnec(bool bStatus)
 void RapidCast::sendCommand(QString sMsg)
 {
     mLastCommand=sMsg;
-    /*if(sMsg.contains("$406")||sMsg.contains("$028"))
-        mAnswerReceived=true;
-    else
-        mAnswerReceived=false;*/
 
     sMsg=sMsg+"\r\n";
     if(mSensorIn->sendMessage(sMsg))
@@ -644,8 +655,6 @@ void RapidCast::getFileListOnDate(QDate dDate)
     QString sDayPath=dDate.toString("yyyyMM\\dd");
     QString sMsg="$406;\\"+mParam.sInstSerial+"\\"+sDayPath;
 
-    // mCommandList.append("$406;\\");
-    // mCommandList.append("$400");
     mCommandList.append(sMsg);
     mCommandList.append("$400");
     mCommandList.append("$028");
@@ -690,7 +699,6 @@ void RapidCast::checkForMonths()
         sMsg="$406;\\"+mParam.sInstSerial+"\\"+onePair.first;
         mCommandList.append(sMsg);
         mCommandList.append("$400");
-        // mCommandList.append("$028");
         sendCommandList();
 
         if(bFinished)
@@ -744,7 +752,6 @@ void RapidCast::checkForDays()
 
         mCommandList.append(sMsg);
         mCommandList.append("$400");
-        // mCommandList.append("$028");
         sendCommandList();
 
         if(bFinished)
@@ -753,7 +760,6 @@ void RapidCast::checkForDays()
             mListAll=false;
 
         }
-
 
     }
 }
@@ -786,7 +792,6 @@ void RapidCast::timeoutDir()
 void RapidCast::dataSent(QByteArray sMsg)
 {
     QString sSent=sMsg;
-    qDebug()<<"CommandSent"<<sSent;
     if(sSent.contains("$406"))
     {
         mAnswerReceived=true;

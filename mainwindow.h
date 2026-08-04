@@ -31,7 +31,8 @@ private slots:
 
     void clickOnBrowseInput();
     void clickOnBrowseOutput();
-    void clickOnBrowseOutputDir();
+    void clickOnBrowseInputDir();
+    void setInputDir(QString sPath);
     bool clickOnLoad();
     bool clickOnConvert();
     void clickOnDisplay();

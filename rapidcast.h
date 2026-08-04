@@ -36,9 +36,11 @@ public:
 public slots:
     void gpsOK();
     void statusMsg(QString sMsg);
+    void setVP2Dir(QString sDir);
 
 signals:
     void fileDownloaded(QString sPath);
+    void VP2DirHaschanged(QString);
 
 private slots:
     void clickOnConnect();
@@ -54,6 +56,8 @@ private slots:
     void clickOnYesterdayFiles();
     void clickOnDownLoad();
     void clickOnGetSerial();
+    void clickOnBrowseDir();
+    void clickOnOpenDirectory();
 
     void readFrame(QString oneFrame);
     void timeoutTrig();
@@ -106,6 +110,7 @@ private:
     int mFileSize=0;
     QString mLastFrame;
     QDateTime mCastTime;
+    QString mDirVP2;
 
 
 };

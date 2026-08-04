@@ -28,10 +28,24 @@ MainWindow::MainWindow(QWidget *parent)
     ui->tabWidget_Main->setCurrentIndex(0);
 
 
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
     mPathInput=settings.value("input_path").toString();
-    mDirPathInput=settings.value("input_dirpath").toString();
-    mPathOutput=settings.value("output_path").toString();
+    mDirPathInput=settings.value("input_dirpath",QDir::currentPath()+"/VP2").toString();
+    if(mDirPathInput==QDir::currentPath()+"/VP2")
+    {
+        QDir dir(QDir::currentPath()+"/VP2");
+        if(!dir.exists())
+            dir.mkpath(QDir::currentPath()+"/VP2");
+    }
+
+    mPathOutput=settings.value("output_path",QDir::currentPath()+"/ASVP").toString();
+    if(mPathOutput==QDir::currentPath()+"/ASVP")
+    {
+        QDir dir(QDir::currentPath()+"/ASVP");
+        if(!dir.exists())
+            dir.mkpath(QDir::currentPath()+"/ASVP");
+    }
+
 
     ui->cb_Temperature->setChecked(settings.value("TemperaturePlot",false).toBool());
     ui->cb_Conductivity->setChecked(settings.value("ConductivityPlot",false).toBool());
@@ -39,6 +53,7 @@ MainWindow::MainWindow(QWidget *parent)
     ui->cb_SoundSpeed->setChecked(settings.value("SoundSpeedPlot",false).toBool());
     ui->le_PathInput->setText(mPathInput);
     ui->le_PathInputDir->setText(mDirPathInput);
+    mRapidCast->setVP2Dir(mDirPathInput);
     ui->le_PathOutput->setText(mPathOutput);
     ui->le_PathOutputSync->setText(mPathOutput);
     ui->sp_Sampling->setValue(settings.value("sampling").toInt());
@@ -55,7 +70,7 @@ MainWindow::MainWindow(QWidget *parent)
     QObject::connect(ui->btn_Export,&QPushButton::clicked,this,&MainWindow::clickOnConvert);
     QObject::connect(ui->btn_Display,&QPushButton::clicked,this,&MainWindow::clickOnDisplay);
     QObject::connect(ui->btn_OpenDir,&QPushButton::clicked,this,&MainWindow::clickOnOpenDirectory);
-    QObject::connect(ui->btn_BrowseInputDir,&QPushButton::clicked,this,&MainWindow::clickOnBrowseOutputDir);
+    QObject::connect(ui->btn_BrowseInputDir,&QPushButton::clicked,this,&MainWindow::clickOnBrowseInputDir);
     QObject::connect(ui->btn_Start,&QPushButton::clicked,this,&MainWindow::clickOnStart);
     QObject::connect(ui->cb_AutoExport,&QCheckBox::toggled,this,&MainWindow::clickOnAutoExport);
     QObject::connect(mTimerExport,&QTimer::timeout,this,&MainWindow::checkInputFiles);
@@ -66,6 +81,7 @@ MainWindow::MainWindow(QWidget *parent)
     QObject::connect(mRapidCast,&RapidCast::fileDownloaded,mPositionRecord,&PositionRecord::setGPSOnFile);
     QObject::connect(ui->actionQuit,&QAction::triggered,this,&MainWindow::close);
     QObject::connect(ui->actionReadMe,&QAction::triggered,this,&MainWindow::clickOnAbout);
+    QObject::connect(mRapidCast,&RapidCast::VP2DirHaschanged,this,&MainWindow::setInputDir);
 
 }
 
@@ -84,12 +100,13 @@ void MainWindow::clickOnBrowseInput()
     if(!path.isEmpty())
     {
         mPathInput=path;
-        mDirPathInput=path.section(path.section("/",-1,-1),0,0);
+        //mDirPathInput=path.section(path.section("/",-1,-1),0,0);
         ui->le_PathInput->setText(mPathInput);
-        ui->le_PathInputDir->setText(mDirPathInput);
-        QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+        //ui->le_PathInputDir->setText(mDirPathInput);
+        QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
         settings.setValue("input_path",mPathInput);
-        settings.setValue("input_dirpath",mDirPathInput);
+        settings.setValue("input_dirpath",mDirPathInput);  
+        mRapidCast->setVP2Dir(mDirPathInput);
 
     }
 
@@ -98,7 +115,7 @@ void MainWindow::clickOnBrowseInput()
 void MainWindow::clickOnBrowseOutput()
 {
 
-    QString path=QFileDialog::getExistingDirectory(this,tr("Select an export directory"),mPathOutput)+"/";
+    QString path=QFileDialog::getExistingDirectory(this,tr("Select an ASVP export directory"),mPathOutput)+"/";
 
 
     if(path=="/")
@@ -111,31 +128,35 @@ void MainWindow::clickOnBrowseOutput()
 
         ui->le_PathOutput->setText(mPathOutput);
         ui->le_PathOutputSync->setText(mPathOutput);
-
-        QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+        QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
         settings.setValue("output_path",mPathOutput);
 
     }
 }
 
-void MainWindow::clickOnBrowseOutputDir()
+void MainWindow::clickOnBrowseInputDir()
 {
-    QString path=QFileDialog::getExistingDirectory(this,tr("Select an input directory"),mDirPathInput)+"/";
-    if(path.isEmpty())
+    QString path=QFileDialog::getExistingDirectory(this,tr("Select the VP2 working folder"),mDirPathInput+"/");
+    if(!path.isEmpty())
     {
+       setInputDir(path);
 
     }
-    else
+
+}
+
+void MainWindow::setInputDir(QString sPath)
+{
+    if(!sPath.isEmpty())
     {
-        mDirPathInput=path;
+        mDirPathInput=sPath;
 
         ui->le_PathInputDir->setText(mDirPathInput);
-
-        QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
-        settings.setValue("input-dirpath",mDirPathInput);
+        QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
+        settings.setValue("input_dirpath",mDirPathInput);
+        mRapidCast->setVP2Dir(mDirPathInput);
 
     }
-
 }
 
 bool MainWindow::clickOnLoad()
@@ -243,7 +264,7 @@ void MainWindow::clickOnDisplay()
         if(ui->cb_SoundSpeed->isChecked()&&!tabSoundSpeed.isEmpty())
             drawPlot(tabSoundSpeed,pressData,QString("SoundSpeed (m/s)"),4);
 
-        QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+        QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
         settings.setValue("TemperaturePlot",ui->cb_Temperature->isChecked());
         settings.setValue("ConductivityPlot",ui->cb_Conductivity->isChecked());
         settings.setValue("SalinityPlot",ui->cb_Salinity->isChecked());
@@ -313,7 +334,7 @@ void MainWindow::clickOnAutoExport()
         ui->gb_AutoExport->hide();
     }
 
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
     settings.setValue("AutoExport",ui->cb_AutoExport->isChecked());
 }
 
@@ -509,7 +530,7 @@ bool MainWindow::computeFile(QString sPath)
     ctdData oneSample;
     ctdData::stCTD stSample;
 
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
     settings.setValue("sampling",nSampling);
 
     if(file->open(QIODevice::ReadOnly))
@@ -557,10 +578,12 @@ bool MainWindow::computeFile(QString sPath)
                     if(i==nSampling)
                     {
                         i=0;
-                        dDepth=sOneLine.section("\t",2,2).toDouble();
-                        dTemperature=sOneLine.section("\t",3,3).toDouble();
-                        dConductivity=sOneLine.section("\t",-1,-1).toDouble();
 
+                        if(sOneLine.count("\t")==3)
+                        {
+                        dDepth=sOneLine.section("\t",1,1).toDouble();
+                        dTemperature=sOneLine.section("\t",2,2).toDouble();
+                        dConductivity=sOneLine.section("\t",-1,-1).toDouble();
                         stSample.depth=dDepth;
                         stSample.temperature=dTemperature;
                         stSample.conductivity=dConductivity;
@@ -568,14 +591,13 @@ bool MainWindow::computeFile(QString sPath)
                         stSample=oneSample.getDatas();
 
                         mTabData.append(oneSample.getDatas());
+                        }
                     }
                     i++;
                 }
                 nLineCount++;
             }
 
-
-            // QCoreApplication::processEvents();
         }
         QApplication::restoreOverrideCursor();
         ui->statusbar->showMessage("Computed lines : "+QString::number(mTabData.size()),10000);

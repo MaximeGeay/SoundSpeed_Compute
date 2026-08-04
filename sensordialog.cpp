@@ -55,7 +55,7 @@ bool SensorDialog::setConnected()
             mSeriaPort->setParity(QSerialPort::NoParity);
         if(mSerialSettings.parity=="Even")
             mSeriaPort->setParity(QSerialPort::EvenParity);
-        if(mSerialSettings.parity=="None")
+        if(mSerialSettings.parity=="Odd")
             mSeriaPort->setParity(QSerialPort::OddParity);
         if(mSerialSettings.parity=="Mark")
             mSeriaPort->setParity(QSerialPort::MarkParity);
@@ -332,9 +332,8 @@ void SensorDialog::readData()
         for (const QString &line : lines) {
             QString cleanLine = line.trimmed(); // Supprimer les espaces et \r résiduels
             if (!cleanLine.isEmpty()) {
-               // qDebug() << "Ligne reçue :" << cleanLine;
+
                 emit frameReceived(cleanLine+"\r\n");
-                // Traiter la ligne ici (ex: émettre un signal, analyser, etc.)
             }
         }
     }

@@ -21,7 +21,7 @@ PositionRecord::PositionRecord(QWidget *parent) :
 
     mSensorIn=new SensorDialog;
 
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
     QObject::connect(mSensorIn,&SensorDialog::errorString,this,&PositionRecord::errorMsg);
     QObject::connect(mSensorIn,&SensorDialog::statusString,this,&PositionRecord::statusMsg);
     QObject::connect(ui->btn_Refresh,&QPushButton::clicked,this,&PositionRecord::majInfoIn);;
@@ -150,7 +150,6 @@ void PositionRecord::setGPSOnFile(QString filePath)
                 bool bResLong=replacePos(filePath,"Longitude",QString::number(posFile.longitude(),'f',5));
 
                 if(bResLat&&bResLong)
-               // if(bResLat&&bResLong)
                     emit infos(QString("Relocation successful on file %1 at the position %2 ")
                                           .arg(filePath.section("/",-1))
                                           .arg(posFile.toString(QGeoCoordinate::DegreesMinutesWithHemisphere)));
@@ -202,14 +201,14 @@ QGeoCoordinate PositionRecord::getCoordinatesAt(QDateTime dtTofind)
 
 void PositionRecord::checkOnRelocate()
 {
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
     settings.setValue("Position/Relocate",ui->cb_Relocate->isChecked());
 }
 
 void PositionRecord::clickOnRelocateFile()
 {
     mRelocatedFilePressed=true;
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
     QString dirPath=settings.value("input_path").toString();
     dirPath=dirPath.section(dirPath.section("/",-1),0);
     QString path=QFileDialog::getOpenFileName(this,tr("Select a vp2 file"),dirPath,"*.vp2");
@@ -259,7 +258,7 @@ void PositionRecord::readData(QString sTrame)
         ui->l_SOG->setText(QString("SOG: not provided"));
 
         mLastGPS=uneData.position;
-        QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+        QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
         settings.setValue("Position/LastLatitude",mLastGPS.latitude());
         settings.setValue("Position/LastLongitude",mLastGPS.longitude());
 
@@ -295,13 +294,13 @@ void PositionRecord::readData(QString sTrame)
         uneData.dispo=true;
 
         ui->l_DateHeureGPS->setText(QString("GPS Time: %1").arg(uneData.dateheure.toString("dd/MM/yyyy hh:mm:ss")));
-        ui->l_Position->setText(QString("Position: %1").arg(uneData.position.toString()));
+        ui->l_Position->setText(QString("Position: %1").arg(uneData.position.toString(QGeoCoordinate::DegreesMinutesWithHemisphere)));
         ui->l_COG->setText(QString("COG: %1°").arg(QString::number(uneData.COG,'f',0)));
         ui->l_SOG->setText(QString("SOG: %1 nds").arg(QString::number(uneData.SOG,'f',1)));
 
         recordPosition(uneData);
         mLastGPS=uneData.position;
-        QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+        QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
         settings.setValue("Position/LastLatitude",mLastGPS.latitude());
         settings.setValue("Position/LastLongitude",mLastGPS.longitude());
 
@@ -418,7 +417,7 @@ void PositionRecord::setInputChoice(bool bChoice)
     ui->groupBox_Serie->setEnabled(bChoice);
     ui->groupBox_UDP->setEnabled(!bChoice);
 
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
     settings.setValue("Position/TypeConnec",!bChoice);
 
 }
@@ -439,7 +438,7 @@ void PositionRecord::initCOMInput()
         if(mSensorIn->setConnected())
         {
             affConnec(false);
-            QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+            QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
             settings.setValue("Position/PortNameIn",mSerialSettingsIn.portname);
             settings.setValue("Position/BaudRateIn",mSerialSettingsIn.baudrate);
             settings.setValue("Position/ParityIn",mSerialSettingsIn.parity);
@@ -465,7 +464,7 @@ void PositionRecord::initCOMInput()
         {
             //ui->statusbar->showMessage(QString("%1:%2 est connecté").arg(mIpIn).arg(mPortIn));
             affConnec(false);
-            QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+            QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
             settings.setValue("Position/IpIn",mIpIn);
             settings.setValue("Position/PortIn",mPortIn);
             settings.setValue("Position/TypeInput",mTypeInput);
@@ -473,7 +472,6 @@ void PositionRecord::initCOMInput()
         }
         else
         {
-            //ui->statusbar->showMessage(QString("%1:%2 déconnecté").arg(mIpIn).arg(mPortIn));
             affConnec(true);
             majIpIn();
         }
@@ -489,7 +487,7 @@ void PositionRecord::affConnec(bool bStatus)
     else
         ui->btn_Connect->setText("Disconnect");
 
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
     settings.setValue("Position/Connect",!bStatus);
 
     if(mTypeInput==SensorDialog::Serie)
@@ -512,7 +510,7 @@ void PositionRecord::affConnec(bool bStatus)
 
 QString PositionRecord::checkNMEAType()
 {
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
     if(ui->rb_GGA->isChecked())
     {
 
@@ -563,7 +561,7 @@ void PositionRecord::recordPosition(PositionRecord::stGPSDatas uneData)
 {
 
     int nBufferSize=ui->sp_Buffer->value();
-    QSettings settings("SoundSpeed_Compute","SoundSpeed_Compute_Config");
+    QSettings settings("RapidCast_Utilty","RapidCast_Utility_settings");
     settings.setValue("Position/Buffer",nBufferSize);
     mTabPosition.append(qMakePair(uneData.dateheure,uneData.position));
     while(mTabPosition.size()>nBufferSize)
@@ -600,13 +598,11 @@ QDateTime PositionRecord::findDateInFile(QString filePath)
     for (int i = 0; i < lines.size(); ++i) {
         if (lines[i].startsWith("DataStartTime")) {
             dtFile= QDateTime::fromString(lines[i].section("=",1,1),"yyyy/MM/dd hh:mm:ss");
-            qDebug()<<QDateTime::fromString(lines[i].section("=",1,1),"yyyy/MM/dd hh:mm:ss");
 
             lineFound = true;
             break;
         }
     }
-    qDebug()<<dtFile;
     if (!lineFound) {
         qDebug() << "Aucune ligne commençant par 'DataStartTime' trouvée.";
         emit infos(QString("Line DataStartTime not found in the file %1").arg(filePath));
