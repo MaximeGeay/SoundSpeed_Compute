@@ -1,9 +1,9 @@
-<b>Overview</b>
+<ins><b>Overview</b></ins><br>
 
 This software is a utility designed to extend the functionality of Valeport Connect.
 It is specifically compatible with RapidCast Pro probes only.
 
-<b>Features</b> -
+<ins><b>Features</b></ins><br>
 <b>Bluetooth Communication</b> -
 Connects to the probe via Bluetooth using the USB/Bluetooth adapter supplied by Valeport.
 
@@ -39,5 +39,5 @@ Monitors a selected directory for incoming .vp2 files and automatically converts
 Displays collected data as graphical plots.
 
 
-*Author Maxime Geay - 2026
-maximegeay@oceancrossing.fr*
+Author Maxime Geay - 2026
+
